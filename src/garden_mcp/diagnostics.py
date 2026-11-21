@@ -57,11 +57,15 @@ def assess(past: list[DailyWeather], forecast: list[DailyWeather],
 
     week = past[-7:]
     precip = sum(d.precipitation_mm for d in week)
-    et0_vals = [d.et0_mm for d in week if d.et0_mm is not None]
-    et0 = sum(et0_vals)
+    et0_days = [d for d in week if d.et0_mm is not None]
+    et0 = sum(d.et0_mm for d in et0_days)
     demand = et0 * profile.kc
     if demand > 0:
-        ratio = precip / demand
+        # Compare rain against demand over the same days only: rain that fell
+        # on days with no ET0 reading cannot offset demand we never measured,
+        # and counting it would under-flag drought.
+        demand_precip = sum(d.precipitation_mm for d in et0_days)
+        ratio = demand_precip / demand
         if profile.kc != 1.0:
             demand_txt = (f"{demand:.1f} mm crop-adjusted demand "
                           f"({et0:.1f} mm ET0 x Kc {profile.kc:g})")
@@ -69,12 +73,12 @@ def assess(past: list[DailyWeather], forecast: list[DailyWeather],
             demand_txt = f"{demand:.1f} mm evapotranspiration"
         if ratio < DRY_RATIO_HIGH:
             flags.append(StressFlag(kind=StressKind.DRY, severity=Severity.HIGH, detail=(
-                f"Only {precip:.1f} mm of rain against {demand_txt} "
-                f"over the past {len(week)} days ({ratio:.0%} of demand).")))
+                f"Only {demand_precip:.1f} mm of rain against {demand_txt} "
+                f"over the past {len(et0_days)} days ({ratio:.0%} of demand).")))
         elif ratio < DRY_RATIO_MODERATE:
             flags.append(StressFlag(kind=StressKind.DRY, severity=Severity.MODERATE, detail=(
-                f"{precip:.1f} mm of rain against {demand_txt} "
-                f"over the past {len(week)} days ({ratio:.0%} of demand).")))
+                f"{demand_precip:.1f} mm of rain against {demand_txt} "
+                f"over the past {len(et0_days)} days ({ratio:.0%} of demand).")))
     if precip >= WET_MM_HIGH:
         flags.append(StressFlag(kind=StressKind.EXCESS_WATER, severity=Severity.HIGH, detail=(
             f"{precip:.1f} mm of rain in the past {len(week)} days.")))

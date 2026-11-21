@@ -80,3 +80,29 @@ def test_balanced_rain_not_dry():
     r = report_from_payload(payload)
     flags, _ = assess(r.past, r.forecast)
     assert StressKind.DRY not in kinds(flags)
+
+
+def day(date, precip, et0, temp_max=30.0, temp_min=18.0, wind=10.0):
+    from garden_mcp.schemas import DailyWeather
+    return DailyWeather(date=date, temp_max_c=temp_max, temp_min_c=temp_min,
+                        precipitation_mm=precip, et0_mm=et0, wind_max_kmh=wind)
+
+
+def test_dry_not_masked_by_rain_on_days_without_et0():
+    # Rain on days with no ET0 reading must not count against demand: the API
+    # sometimes omits et0 for part of the window, and counting that rain
+    # under-flags drought.
+    past = [day(f"2026-07-0{i}", precip=0.0, et0=5.0) for i in range(1, 4)]
+    past += [day(f"2026-07-0{i}", precip=8.0, et0=None) for i in range(4, 8)]
+    forecast = [day("2026-07-08", precip=0.0, et0=4.0)]
+    flags, _ = assess(past, forecast)
+    dry = next(f for f in flags if f.kind == StressKind.DRY)
+    assert dry.severity.value == "high"
+
+
+def test_dry_window_full_et0_still_uses_total_rain():
+    # With ET0 present every day the behavior is unchanged: all rain counts.
+    past = [day(f"2026-07-0{i}", precip=3.0, et0=5.0) for i in range(1, 8)]
+    forecast = [day("2026-07-08", precip=0.0, et0=4.0)]
+    flags, _ = assess(past, forecast)
+    assert StressKind.DRY not in kinds(flags)

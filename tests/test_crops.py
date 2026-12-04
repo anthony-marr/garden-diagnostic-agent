@@ -119,3 +119,20 @@ def test_pepper_and_eggplant_profiles():
 def test_pepper_flags_light_frost_that_hardy_greens_tolerate():
     flags, _ = assess_payload(profile_for("bell pepper"), temp_min=1.0)
     assert StressKind.FROST in kinds(flags)
+
+
+def test_keyword_matches_whole_words_not_substrings():
+    from garden_mcp.crops import DEFAULT_PROFILE, profile_for
+    # Used to match "pepper" and "sage" as substrings.
+    assert profile_for("peppermint") == DEFAULT_PROFILE
+    assert profile_for("sagebrush") == DEFAULT_PROFILE
+
+
+def test_plural_and_multiword_names_still_match():
+    from garden_mcp.crops import profile_for
+    assert profile_for("Tomatoes").kc == 1.15
+    assert profile_for("Bell Peppers").kc == 1.05
+    assert profile_for("green beans").kc == 1.05
+    assert profile_for("Radishes").kc == 0.85
+    assert profile_for("cucumber/squash (cucurbit)").heat_c == 35.0
+    assert profile_for("lettuce (red leaf)").heat_c == 27.0

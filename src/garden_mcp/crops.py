@@ -2,7 +2,7 @@
 
 The rules in diagnostics.py are generic; crops differ in how much water they
 use, what counts as heat stress, and how much cold they survive. A profile
-tunes those rules for one crop, matched from the planting's common name.
+tunes those rules for one crop, matched from the planting's common name (whole words, plurals allowed).
 
 Sources, deliberately transparent and conservative:
 
@@ -18,6 +18,7 @@ Sources, deliberately transparent and conservative:
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 
@@ -69,6 +70,8 @@ def profile_for(plant_name: str) -> CropProfile:
     generic defaults."""
     name = plant_name.lower()
     for keyword, profile in _PROFILES:
-        if keyword in name:
+        # Whole-word match (allowing a plural) so "peppermint" does not get
+        # the tender pepper profile and "sagebrush" does not match sage.
+        if re.search(rf"\b{keyword}(?:e?s)?\b", name):
             return profile
     return DEFAULT_PROFILE

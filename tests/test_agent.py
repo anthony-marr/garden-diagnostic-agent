@@ -91,3 +91,39 @@ def test_end_to_end_over_stdio(tmp_path):
                 assert [p["plant_name"] for p in listed] == ["kale"]
 
     run(go())
+
+
+class _FakeBlock:
+    def __init__(self, text=None):
+        self.text = text
+
+
+class _FakeResult:
+    def __init__(self, structured=None, blocks=()):
+        self.structuredContent = structured
+        self.content = list(blocks)
+
+
+def test_payload_unwraps_single_result_wrapper():
+    from garden_mcp.agent import _payload
+    result = _FakeResult(structured={"result": [1, 2, 3]})
+    assert _payload(result) == [1, 2, 3]
+
+
+def test_payload_keeps_other_structured_dicts():
+    from garden_mcp.agent import _payload
+    result = _FakeResult(structured={"result": 1, "extra": 2})
+    assert _payload(result) == {"result": 1, "extra": 2}
+
+
+def test_payload_parses_json_text_block():
+    from garden_mcp.agent import _payload
+    result = _FakeResult(blocks=[_FakeBlock('{"a": 1}')])
+    assert _payload(result) == {"a": 1}
+
+
+def test_payload_returns_plain_text_and_none_when_empty():
+    from garden_mcp.agent import _payload
+    assert _payload(_FakeResult(blocks=[_FakeBlock("not json")])) == "not json"
+    assert _payload(_FakeResult(blocks=[_FakeBlock(None)])) is None
+    assert _payload(_FakeResult()) is None

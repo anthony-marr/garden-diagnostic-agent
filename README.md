@@ -160,6 +160,8 @@ src/garden_mcp/
   diagnostics.py  stress rules over the weather window
   server.py       FastMCP server exposing the tools
   agent.py        agent host that chains the tools
+  llm_agent.py    optional LLM mode: a hosted model picks the tools itself
+  hf.py           Hugging Face chat client used by llm_agent
   seed.py         JSON import for garden data
   demo.py         end-to-end demo
 tests/            pytest suite (Open-Meteo mocked with httpx.MockTransport)

@@ -47,7 +47,7 @@ crops fall back to the generic thresholds.
 ## Quickstart
 
 ```bash
-pip install -r requirements-dev.txt
+python -m pip install -e '.[dev]'
 python -m pytest -q        # offline tests; Open-Meteo and the model are mocked
 python -m garden_mcp.demo  # end-to-end: seeds the 2026 garden log, live weather, agent check
 ```
@@ -62,7 +62,7 @@ Run the agent host, which spawns the server and chains its tools:
 
 ```bash
 python -m garden_mcp.agent tools            # list exposed tools
-python -m garden_mcp.agent check --db garden.db
+python -m garden_mcp.agent --db garden.db check
 ```
 
 Load your own garden data (format in `src/garden_mcp/seed.py` docstring):
@@ -86,7 +86,7 @@ lets the model pick and chain the calls itself:
 
 ```bash
 export HF_TOKEN=hf_...   # free at https://huggingface.co/settings/tokens
-python -m garden_mcp.llm_agent ask "why are my tomatoes dropping blossoms?" --db garden.db
+python -m garden_mcp.llm_agent --db garden.db ask "why are my tomatoes dropping blossoms?"
 ```
 
 The loop: the model sees the server's tool schemas (`list_tools`), returns

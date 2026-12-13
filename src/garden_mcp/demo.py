@@ -19,30 +19,14 @@ from .db import GardenDB
 from .seed import seed
 from .server import create_server
 
-SAMPLE = {
-    "plantings": [
-        {"plant_name": "tomato", "variety": "Roma",
-         "latitude": 38.9072, "longitude": -77.0369,
-         "planted_on": "2026-04-15", "notes": "raised bed, full sun"},
-        {"plant_name": "basil", "variety": "Genovese",
-         "latitude": 38.9072, "longitude": -77.0369,
-         "planted_on": "2026-05-01", "notes": "container"},
-        {"plant_name": "bell pepper",
-         "latitude": 38.9072, "longitude": -77.0369,
-         "planted_on": "2026-04-20"},
-    ],
-    "observations": [
-        {"planting_index": 0, "observed_on": "2026-06-10",
-         "note": "first flowers on the Roma vines"},
-    ],
-}
-
-
-DATA_FILE = Path(__file__).resolve().parents[2] / "data" / "garden_2026.json"
+_DATA_DIR = Path(__file__).resolve().parents[2] / "data"
+DATA_FILE = _DATA_DIR / "garden_2026.json"
+SAMPLE_FILE = _DATA_DIR / "sample_garden.json"
 
 
 async def run() -> dict:
-    data = json.loads(DATA_FILE.read_text()) if DATA_FILE.exists() else SAMPLE
+    source = DATA_FILE if DATA_FILE.exists() else SAMPLE_FILE
+    data = json.loads(source.read_text())
     with tempfile.TemporaryDirectory() as tmp:
         db_path = str(Path(tmp) / "demo.db")
         db = GardenDB(db_path)

@@ -47,3 +47,22 @@ def test_observation_index_out_of_range_raises(db):
         {"planting_index": 0, "note": "orphan"}]}
     with pytest.raises(IndexError):
         seed(db, bad)
+
+
+def test_bundled_data_files_seed_cleanly(db, tmp_path):
+    """The demo seeds data/garden_2026.json (falling back to
+    data/sample_garden.json); both must stay loadable by the seeder."""
+    import json
+    from pathlib import Path
+    from garden_mcp import demo
+
+    assert json.loads(demo.SAMPLE_FILE.read_text())["plantings"]
+    total = 0
+    for path, plantings, observations in [
+            (demo.DATA_FILE, 13, 11), (demo.SAMPLE_FILE, 3, 1)]:
+        data = json.loads(path.read_text())
+        counts = seed(db, data)
+        assert counts == {"plantings_added": plantings,
+                          "observations_added": observations}
+        total += plantings
+        assert len(db.list_plantings()) == total

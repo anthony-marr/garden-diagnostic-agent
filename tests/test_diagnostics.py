@@ -1,5 +1,5 @@
 from conftest import build_openmeteo_payload
-from garden_mcp.diagnostics import assess
+from garden_mcp.diagnostics import assess, summarize
 from garden_mcp.schemas import StressKind, WeatherReport
 
 
@@ -106,3 +106,35 @@ def test_dry_window_full_et0_still_uses_total_rain():
     forecast = [day("2026-07-08", precip=0.0, et0=4.0)]
     flags, _ = assess(past, forecast)
     assert StressKind.DRY not in kinds(flags)
+
+
+def test_summarize_without_flags():
+    assert summarize([], "Tomato") == (
+        "Tomato: no significant stress signals in the current weather window.")
+
+
+def test_summarize_lists_each_flag_kind_and_severity():
+    payload = build_openmeteo_payload(temp_min=-2.0, wind=65.0)
+    r = report_from_payload(payload)
+    flags, _ = assess(r.past, r.forecast)
+    text = summarize(flags, "Basil")
+    assert text.startswith(f"Basil: {len(flags)} stress signal(s) - ")
+    assert "frost (high)" in text
+    assert "wind (high)" in text
+
+
+def test_wind_severity_boundaries():
+    for wind, expected in ((39.9, None), (40.0, "moderate"), (60.0, "high")):
+        r = report_from_payload(build_openmeteo_payload(wind=wind))
+        flags, _ = assess(r.past, r.forecast)
+        found = [f for f in flags if f.kind == StressKind.WIND]
+        if expected is None:
+            assert found == []
+        else:
+            assert found[0].severity.value == expected
+
+
+def test_recommendations_match_flags_one_to_one():
+    r = report_from_payload(build_openmeteo_payload(temp_min=-2.0, wind=65.0))
+    flags, recs = assess(r.past, r.forecast)
+    assert len(recs) == len(flags)

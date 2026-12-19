@@ -61,6 +61,24 @@ def test_observations_flow(server):
     assert [o["note"] for o in listed] == ["new growth"]
 
 
+def test_list_observations_filters_by_planting(server):
+    for name in ("basil", "tomato", "pepper"):
+        run(call(server, "log_planting", {
+            "plant_name": name, "latitude": 38.9, "longitude": -77.03}))
+    for planting_id, note in ((1, "new growth"), (2, "first flower")):
+        run(call(server, "log_observation", {
+            "planting_id": planting_id, "note": note,
+            "observed_on": "2026-06-01"}))
+
+    _, all_observations = run(call(server, "list_observations"))
+    assert {o["planting_id"]: o["note"] for o in all_observations} == {
+        1: "new growth", 2: "first flower"}
+    _, filtered = run(call(server, "list_observations", {"planting_id": 2}))
+    assert [(o["planting_id"], o["note"]) for o in filtered] == [(2, "first flower")]
+    _, empty = run(call(server, "list_observations", {"planting_id": 3}))
+    assert empty == []
+
+
 def test_get_weather(tmp_path):
     server = create_server(db_path=str(tmp_path / "wx.db"),
                            weather_client=make_client(past_days=5, forecast_days=3))

@@ -4,7 +4,7 @@ import httpx
 import pytest
 
 from conftest import build_openmeteo_payload
-from garden_mcp.weather import DAILY_VARIABLES, OpenMeteoClient
+from garden_mcp.weather import DAILY_VARIABLES, OpenMeteoClient, OpenMeteoError
 
 
 @pytest.mark.parametrize("past_days,forecast_days", [(0, 1), (0, 16), (92, 1)])
@@ -53,3 +53,16 @@ def test_invalid_window_is_rejected_before_any_http_request(window):
     with pytest.raises(ValueError, match="must be between"):
         client.get_daily(38.9, -77.03, **window)
     assert requests == []
+
+
+def test_custom_base_url_and_rate_limit_error():
+    def handler(request):
+        assert request.method == "GET"
+        assert request.url.host == "weather.example.test"
+        assert request.url.path == "/custom/v1/forecast"
+        return httpx.Response(429, json={"reason": "Rate limit exceeded"})
+
+    client = OpenMeteoClient(base_url="https://weather.example.test/custom/v1/",
+                             transport=httpx.MockTransport(handler))
+    with pytest.raises(OpenMeteoError, match=r"HTTP 429: .*Rate limit exceeded"):
+        client.get_daily(38.9, -77.03)

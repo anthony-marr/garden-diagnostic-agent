@@ -49,6 +49,25 @@ def test_observation_index_out_of_range_raises(db):
         seed(db, bad)
 
 
+@pytest.mark.parametrize("index", [-1, 2, True, "0"])
+def test_bad_planting_index_writes_nothing(db, index):
+    bad = data()
+    bad["observations"][1]["planting_index"] = index
+    with pytest.raises(IndexError):
+        seed(db, bad)
+    assert db.list_plantings() == []
+    assert db.list_observations() == []
+
+
+def test_bad_observation_writes_nothing(db):
+    bad = data()
+    bad["observations"][1]["observed_on"] = "June 2"
+    with pytest.raises(ValidationError):
+        seed(db, bad)
+    assert db.list_plantings() == []
+    assert db.list_observations() == []
+
+
 def test_bundled_data_files_seed_cleanly(db, tmp_path):
     """The demo seeds data/garden_2026.json (falling back to
     data/sample_garden.json); both must stay loadable by the seeder."""

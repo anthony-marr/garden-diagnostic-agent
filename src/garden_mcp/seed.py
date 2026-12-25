@@ -18,15 +18,25 @@ from .schemas import ObservationCreate, PlantingCreate
 
 
 def seed(db: GardenDB, data: dict) -> dict:
-    ids = []
-    for raw in data.get("plantings", []):
-        ids.append(db.add_planting(PlantingCreate(**raw)).id)
+    # Check the whole file before writing, so a bad entry leaves the log as it
+    # was and fixing the file and re-running does not duplicate plantings.
+    plantings = [PlantingCreate(**raw) for raw in data.get("plantings", [])]
+    observations = []
     for raw in data.get("observations", []):
         raw = dict(raw)
         idx = raw.pop("planting_index")
-        db.add_observation(ObservationCreate(planting_id=ids[idx], **raw))
+        # A negative index would silently pick a planting from the end.
+        if type(idx) is not int or not 0 <= idx < len(plantings):
+            raise IndexError(
+                f"planting_index {idx!r} does not match a planting in this file")
+        # planting_id is a placeholder until the planting has been stored.
+        observations.append((idx, ObservationCreate(planting_id=1, **raw)))
+
+    ids = [db.add_planting(planting).id for planting in plantings]
+    for idx, observation in observations:
+        db.add_observation(observation.model_copy(update={"planting_id": ids[idx]}))
     return {"plantings_added": len(ids),
-            "observations_added": len(data.get("observations", []))}
+            "observations_added": len(observations)}
 
 
 def main() -> None:

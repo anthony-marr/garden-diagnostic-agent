@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import datetime as dt
 from enum import Enum
-from typing import Optional
+from typing import Annotated, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 
 def _iso_date(value: object) -> str:
@@ -28,8 +28,15 @@ class Coordinates(BaseModel):
     longitude: float = Field(ge=-180, le=180)
 
 
+# Required free text: surrounding whitespace is trimmed, so a blank value fails.
+PlantName = Annotated[str, StringConstraints(
+    strip_whitespace=True, min_length=1, max_length=120)]
+NoteText = Annotated[str, StringConstraints(
+    strip_whitespace=True, min_length=1, max_length=2000)]
+
+
 class PlantingCreate(BaseModel):
-    plant_name: str = Field(min_length=1, max_length=120)
+    plant_name: PlantName
     variety: Optional[str] = Field(default=None, max_length=120)
     latitude: float = Field(ge=-90, le=90)
     longitude: float = Field(ge=-180, le=180)
@@ -44,11 +51,13 @@ class PlantingCreate(BaseModel):
 
 class Planting(PlantingCreate):
     id: int
+    # Rows are read as stored, so an older blank name cannot break a listing.
+    plant_name: str
 
 
 class ObservationCreate(BaseModel):
     planting_id: int = Field(ge=1)
-    note: str = Field(min_length=1, max_length=2000)
+    note: NoteText
     observed_on: Optional[str] = None
 
     @field_validator("observed_on")

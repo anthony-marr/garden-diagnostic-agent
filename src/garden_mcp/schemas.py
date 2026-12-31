@@ -119,7 +119,14 @@ class Diagnosis(BaseModel):
     recommendations: list[str] = []
 
 
+class CheckFailure(BaseModel):
+    planting_id: int
+    plant_name: str
+    error: str
+
+
 class GardenCheckReport(BaseModel):
     checked_plantings: int
     diagnoses: list[Diagnosis] = []
+    failures: list[CheckFailure] = []
     summary: str

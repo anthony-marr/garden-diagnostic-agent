@@ -146,7 +146,9 @@ report can be checked against the forecast it used.
 `GardenAgent` takes any connected MCP `ClientSession`, which keeps the host
 honest: it can only do what the server's tools allow. A garden check chains
 `list_plantings` into one `diagnose_planting` call per planting and aggregates
-the results into a single report. In production it spawns the server over
+the results into a single report. A planting that can't be checked (a weather
+request that fails, say) is listed under `failures` while the rest still run,
+and `garden_mcp.agent check` exits nonzero. In production it spawns the server over
 stdio; in tests it runs in-memory against the same server object.
 
 ## Layout

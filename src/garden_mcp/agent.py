@@ -21,7 +21,7 @@ from typing import Any, Optional
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
 
-from .schemas import Diagnosis, GardenCheckReport, Planting
+from .schemas import CheckFailure, Diagnosis, GardenCheckReport, Planting
 
 
 def _payload(result) -> Any:
@@ -78,15 +78,27 @@ class GardenAgent:
         """Chain: list_plantings -> diagnose_planting (xN) -> aggregate."""
         plantings = [Planting(**p) for p in await self.call("list_plantings")]
         diagnoses: list[Diagnosis] = []
+        failures: list[CheckFailure] = []
         for planting in plantings:
-            raw = await self.call("diagnose_planting",
-                                  {"planting_id": planting.id, "past_days": past_days})
+            try:
+                raw = await self.call(
+                    "diagnose_planting",
+                    {"planting_id": planting.id, "past_days": past_days})
+            except RuntimeError as exc:
+                # One failed weather lookup should not discard the others.
+                failures.append(CheckFailure(
+                    planting_id=planting.id, plant_name=planting.plant_name,
+                    error=str(exc)))
+                continue
             diagnoses.append(Diagnosis(**raw))
         flagged = sum(1 for d in diagnoses if d.flags)
         summary = (f"Checked {len(diagnoses)} planting(s): "
                    f"{flagged} with stress signals, {len(diagnoses) - flagged} clear.")
+        if failures:
+            summary += f" {len(failures)} could not be checked."
         return GardenCheckReport(checked_plantings=len(diagnoses),
-                                 diagnoses=diagnoses, summary=summary)
+                                 diagnoses=diagnoses, failures=failures,
+                                 summary=summary)
 
 
 async def _run(args) -> None:
@@ -98,6 +110,8 @@ async def _run(args) -> None:
         async with GardenAgent.connect(args.db) as agent:
             report = await agent.garden_check(past_days=args.past_days)
             print(report.model_dump_json(indent=2))
+        if report.failures:
+            sys.exit(1)  # scripts must not read a partial check as a full one
 
 
 def main() -> None:

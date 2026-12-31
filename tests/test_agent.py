@@ -1,12 +1,14 @@
 import asyncio
 
+import httpx
 import pytest
 from mcp.shared.memory import create_connected_server_and_client_session
 
-from conftest import make_client
+from conftest import build_openmeteo_payload, make_client
 from garden_mcp.agent import GardenAgent
 from garden_mcp.schemas import StressKind
 from garden_mcp.server import create_server
+from garden_mcp.weather import OpenMeteoClient
 
 
 def run(coro):
@@ -43,6 +45,33 @@ def test_garden_check_chains_tools(tmp_path):
     assert {d.plant_name for d in report.diagnoses} == {"tomato", "basil"}
     assert all(StressKind.DRY in {f.kind for f in d.flags} for d in report.diagnoses)
     assert "2 planting(s)" in report.summary
+
+
+def test_garden_check_keeps_going_when_one_lookup_fails(tmp_path):
+    good = build_openmeteo_payload()
+
+    def handler(request):
+        if request.url.params["latitude"] == "10.0":
+            return httpx.Response(503, text="busy")
+        return httpx.Response(200, json=good)
+
+    server = create_server(
+        db_path=str(tmp_path / "partial.db"),
+        weather_client=OpenMeteoClient(transport=httpx.MockTransport(handler)))
+
+    async def go(agent):
+        for name, latitude in (("tomato", 38.9), ("basil", 10.0), ("dill", 38.9)):
+            await agent.call("log_planting", {
+                "plant_name": name, "latitude": latitude, "longitude": -77.03})
+        return await agent.garden_check()
+
+    report = run(with_agent(server, go))
+    assert report.checked_plantings == 2
+    assert [d.plant_name for d in report.diagnoses] == ["tomato", "dill"]
+    failure, = report.failures
+    assert (failure.planting_id, failure.plant_name) == (2, "basil")
+    assert "HTTP 503" in failure.error
+    assert report.summary.endswith("1 could not be checked.")
 
 
 def test_garden_check_empty_garden(tmp_path):
